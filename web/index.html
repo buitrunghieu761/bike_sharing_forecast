@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BikeFlow AI — Dự báo nhu cầu thuê xe theo thời gian thực</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="/static/vendor/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🚲</div>
+        <div>
+          <div class="brand-title">BikeFlow AI</div>
+          <div class="brand-sub">Dự báo nhu cầu thuê xe theo thời gian thực</div>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist">
+        <button class="tab-btn active" data-tab="realtime" type="button">⚡ Dự báo thời gian thực</button>
+        <button class="tab-btn" data-tab="report" type="button">📊 Đánh giá mô hình (Báo cáo)</button>
+        <button class="tab-btn" data-tab="eda" type="button">🔍 Khám phá dữ liệu (EDA)</button>
+      </nav>
+
+      <div class="nav-right">
+        <div class="clock-pill" id="liveClockPill" title="Thời gian thực trên máy của bạn">
+          <span class="pulse-dot"></span>
+          <span id="liveClockText">--/--/---- --:--:--</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="themeToggleBtn" type="button" title="Đổi giao diện sáng/tối">🌙</button>
+        <a class="btn btn-outline btn-sm" href="/docs" target="_blank" rel="noopener">API</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== TAB 1: REAL-TIME FORECAST ==================== -->
+    <section class="tab-panel active" id="tab-realtime">
+      <div class="card control-card">
+        <form id="realtimeForm">
+          <div class="control-grid">
+            <!-- Block 1: Time & Horizon -->
+            <div class="control-section">
+              <div class="section-title">1. Thời gian &amp; Mô hình dự báo</div>
+
+              <div class="fields-row">
+                <div class="field">
+                  <label for="rtStartDate">Ngày bắt đầu dự báo</label>
+                  <input type="date" id="rtStartDate" required />
+                </div>
+
+                <div class="field">
+                  <label>Giờ bắt đầu</label>
+                  <div class="auto-time-box">
+                    <label class="checkbox-inline">
+                      <input type="checkbox" id="rtAutoNow" checked />
+                      <span>Tự lấy giờ lúc bấm (<strong id="rtAutoHourPreview">--:--</strong>)</span>
+                    </label>
+                    <select id="rtCustomHour" class="hidden" aria-label="Chọn giờ thủ công">
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="fields-row">
+                <div class="field">
+                  <label>Khoảng thời gian dự báo</label>
+                  <div class="seg-group" id="horizonGroup">
+                    <button type="button" class="seg-btn active" data-horizon="24">24 giờ</button>
+                    <button type="button" class="seg-btn" data-horizon="48">48 giờ</button>
+                    <button type="button" class="seg-btn" data-horizon="72">72 giờ</button>
+                    <button type="button" class="seg-btn" data-horizon="168">7 ngày</button>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="rtPrimaryModel">Mô hình chính</label>
+                  <select id="rtPrimaryModel">
+                    <option value="Ensemble" selected>Ensemble (GRU+XGB+RF — Tốt nhất, R² 0.942)</option>
+                    <option value="XGBoost">XGBoost (Test MAE 29.99)</option>
+                    <option value="GRU">GRU Deep Learning (Val MAE 38.11)</option>
+                    <option value="RandomForest">Random Forest</option>
+                    <option value="LSTM">LSTM Deep Learning</option>
+                    <option value="LinearRegression">Linear Regression</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Hiển thị thêm mô hình so sánh trên biểu đồ</label>
+                <div class="pill-checks" id="rtCompareModels">
+                  <label><input type="checkbox" value="XGBoost" checked /> XGBoost</label>
+                  <label><input type="checkbox" value="GRU" checked /> GRU</label>
+                  <label><input type="checkbox" value="RandomForest" /> RandomForest</label>
+                  <label><input type="checkbox" value="LSTM" /> LSTM</label>
+                  <label><input type="checkbox" value="LinearRegression" /> Linear</label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Block 2: OpenWeatherMap & Weather Attributes -->
+            <div class="control-section">
+              <div class="section-title-row">
+                <div class="section-title">2. Điều kiện thời tiết (Để trống = Lấy mặc định)</div>
+                <select id="rtWeatherSource" class="compact-select" aria-label="Nguồn dữ liệu thời tiết">
+                  <option value="default" selected>Mặc định thông minh (Lịch sử UCI)</option>
+                  <option value="openweathermap">OpenWeatherMap API (Thực tế)</option>
+                  <option value="openmeteo">Open-Meteo (Thực tế miễn phí)</option>
+                </select>
+              </div>
+
+              <!-- Live weather API bar (shown for OWM or Open-Meteo) -->
+              <div class="weather-api-bar hidden" id="weatherApiBar">
+                <div class="api-inputs">
+                  <input type="text" id="rtCity" value="Hanoi" placeholder="Thành phố (VD: Hanoi, Washington,US)" />
+                  <input type="password" id="rtOwmKey" placeholder="OpenWeatherMap API Key" />
+                  <button type="button" class="btn btn-outline btn-sm" id="fetchWeatherBtn">☁️ Lấy thời tiết</button>
+                </div>
+                <div class="weather-preview-status muted" id="weatherPreviewStatus">
+                  Nhập thành phố và API key OpenWeatherMap để tự động điền dự báo thời tiết theo giờ.
+                </div>
+              </div>
+
+              <div class="weather-grid">
+                <div class="field">
+                  <label for="rtWeathersit">Tình trạng thời tiết</label>
+                  <select id="rtWeathersit">
+                    <option value="">Mặc định</option>
+                    <option value="1">1 — Quang đãng / Ít mây</option>
+                    <option value="2">2 — Có mây / Sương mù</option>
+                    <option value="3">3 — Mưa nhẹ / Tuyết nhẹ</option>
+                    <option value="4">4 — Mưa lớn / Dông bão</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="rtTemp">Nhiệt độ (°C)</label>
+                  <input type="number" id="rtTemp" step="0.5" min="-15" max="50" placeholder="Mặc định" />
+                </div>
+
+                <div class="field">
+                  <label for="rtAtemp">Cảm nhận (°C)</label>
+                  <input type="number" id="rtAtemp" step="0.5" min="-20" max="55" placeholder="Mặc định" />
+                </div>
+
+                <div class="field">
+                  <label for="rtHum">Độ ẩm (%)</label>
+                  <input type="number" id="rtHum" step="1" min="0" max="100" placeholder="Mặc định" />
+                </div>
+
+                <div class="field">
+                  <label for="rtWind">Tốc độ gió (km/h)</label>
+                  <input type="number" id="rtWind" step="0.5" min="0" max="120" placeholder="Mặc định" />
+                </div>
+
+                <div class="field">
+                  <label for="rtDayType">Loại ngày</label>
+                  <select id="rtDayType">
+                    <option value="auto">Mặc định (theo lịch)</option>
+                    <option value="workingday">Ngày làm việc</option>
+                    <option value="weekend">Cuối tuần / Nghỉ</option>
+                    <option value="holiday">Ngày lễ (Holiday)</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="rtFleetScale">Hệ số quy mô đội xe</label>
+                  <input type="number" id="rtFleetScale" step="0.1" min="0.1" max="10" value="1.0" title="1.0 = Quy mô gốc Capital Bikeshare (UCI)" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button type="submit" class="btn btn-primary btn-lg" id="predictNowBtn">
+              ⚡ Dự đoán ngay (<span id="btnClock">--:--</span>)
+            </button>
+            <button type="button" class="btn btn-outline" id="resetDefaultBtn">↺ Đặt lại mặc định</button>
+            <button type="button" class="btn btn-outline" id="backtestDemoBtn" title="Kiểm định độ chính xác trên một ngày thực tế trong tập Test UCI">
+              🧪 Thử Backtest (22/10/2012)
+            </button>
+            <span class="muted" id="actionFeedback"></span>
+          </div>
+        </form>
+      </div>
+
+      <!-- Context Banner -->
+      <div class="context-banner hidden" id="rtContextBanner"></div>
+
+      <!-- KPI Summary -->
+      <div class="kpi-grid" id="rtKpis"></div>
+
+      <!-- Main Forecast Chart -->
+      <div class="card">
+        <div class="card-header wrap">
+          <div>
+            <h2>Biểu đồ dự báo nhu cầu thuê xe theo giờ</h2>
+            <p class="muted" id="rtChartSubtitle">Kèm dải tin cậy 80% và đường tham chiếu trung bình lịch sử</p>
+          </div>
+          <div class="controls-row">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="toggleCiBand" checked />
+              <span>Dải tin cậy 80%</span>
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="toggleBaselineLine" checked />
+              <span>TB lịch sử</span>
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="toggleTempOverlay" />
+              <span>Nhiệt độ (°C)</span>
+            </label>
+            <button type="button" class="btn btn-outline btn-sm" id="downloadChartPngBtn">🖼️ Lưu ảnh PNG</button>
+            <button type="button" class="btn btn-outline btn-sm" id="exportRealtimeCsvBtn">📥 Xuất CSV</button>
+          </div>
+        </div>
+        <div class="chart-wrap chart-xl">
+          <canvas id="realtimeChart"></canvas>
+        </div>
+        <div id="rtBacktestStrip" class="metrics-strip"></div>
+      </div>
+
+      <!-- Hourly Detail Table -->
+      <div class="card">
+        <div class="card-header wrap">
+          <div>
+            <h2>Bảng chi tiết kết quả dự đoán theo từng giờ</h2>
+            <p class="muted">Bao gồm điều kiện thời tiết đầu vào, biên độ tin cậy và khuyến nghị điều phối xe</p>
+          </div>
+          <div class="controls-row">
+            <input type="text" id="rtTableFilter" placeholder="Lọc theo giờ hoặc mức nhu cầu..." class="search-input" />
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="rtDetailTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MODEL EVALUATION REPORT ==================== -->
+    <section class="tab-panel" id="tab-report">
+      <div class="card">
+        <div class="card-header wrap">
+          <div>
+            <h2>Bảng xếp hạng &amp; So sánh hiệu năng các mô hình</h2>
+            <p class="muted">Đánh giá trên cùng tập các mốc thời gian hợp lệ (chia 70% Train / 20% Validation / 10% Test theo trình tự thời gian, không rò rỉ dữ liệu)</p>
+          </div>
+          <a class="btn btn-outline btn-sm" href="/api/export/test-predictions" download>📥 Tải test_predictions.csv</a>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="comparisonTable">
+            <thead>
+              <tr>
+                <th>Mô hình</th>
+                <th>Val MAE ↓</th>
+                <th>Val RMSE ↓</th>
+                <th>Val sMAPE (%) ↓</th>
+                <th>Val R² ↑</th>
+                <th>Test MAE ↓</th>
+                <th>Test RMSE ↓</th>
+                <th>Test sMAPE (%) ↓</th>
+                <th>Test R² ↑</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header wrap">
+          <div>
+            <h2>Thực tế vs Dự báo trên Tập Test (Hold-out 10% cuối)</h2>
+            <p class="muted" id="testRangeMeta">Đang tải dữ liệu tập Test...</p>
+          </div>
+          <div class="controls-row">
+            <select id="testLimitSelect" class="compact-select">
+              <option value="72">72 giờ (3 ngày)</option>
+              <option value="168" selected>168 giờ (7 ngày)</option>
+              <option value="336">336 giờ (14 ngày)</option>
+              <option value="0">Toàn bộ tập Test</option>
+            </select>
+          </div>
+        </div>
+        <div class="model-toggle-bar" id="testModelToggles"></div>
+        <div class="chart-wrap chart-lg">
+          <canvas id="testSeriesChart"></canvas>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header wrap">
+            <h3>Độ quan trọng đặc trưng (Feature Importance)</h3>
+            <div class="controls-row">
+              <button class="btn btn-sm btn-primary fi-tab" data-fi="XGBoost" type="button">XGBoost</button>
+              <button class="btn btn-sm btn-outline fi-tab" data-fi="RandomForest" type="button">RandomForest</button>
+            </div>
+          </div>
+          <div class="chart-wrap chart-md">
+            <canvas id="featureImportanceChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header wrap">
+            <div>
+              <h3>Sai số (MAE &amp; Bias) theo giờ trong ngày</h3>
+              <p class="muted" id="residualSummaryText"></p>
+            </div>
+            <select id="residualModelSelect" class="compact-select">
+              <option value="Ensemble" selected>Ensemble</option>
+              <option value="XGBoost">XGBoost</option>
+              <option value="GRU">GRU</option>
+              <option value="RandomForest">RandomForest</option>
+              <option value="LSTM">LSTM</option>
+              <option value="LinearRegression">LinearRegression</option>
+            </select>
+          </div>
+          <div class="chart-wrap chart-md">
+            <canvas id="resHourChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Thiết kế chống rò rỉ dữ liệu (Anti-Leakage) phục vụ báo cáo</h3>
+        <ul class="check-list">
+          <li><strong>Không dùng biến kết quả tương lai:</strong> Loại bỏ hoàn toàn <code>casual</code>, <code>registered</code> (vì <code>casual + registered = cnt</code>) và <code>instant</code>.</li>
+          <li><strong>Thời tiết trễ 1 giờ:</strong> Dự báo giờ <code>t</code> chỉ sử dụng thời tiết đã quan sát ở <code>t-1</code> (<code>temp_lag_1</code>, <code>atemp_lag_1</code>, <code>hum_lag_1</code>, <code>windspeed_lag_1</code>, one-hot <code>weathersit</code>).</li>
+          <li><strong>Lag &amp; Rolling dịch quá khứ:</strong> <code>cnt_lag_1</code>, <code>cnt_lag_24</code>, <code>cnt_lag_168</code> và trung bình trượt 3h/6h/24h/168h đều dịch qua <code>shift(1)</code> trước khi tính.</li>
+          <li><strong>Tăng cường Ensemble &amp; Dải tin cậy:</strong> Kết hợp có trọng số <code>0.25·GRU + 0.55·XGBoost + 0.20·RandomForest</code> giúp giảm sai số Test MAE xuống <code>29.53</code> (R² = <code>0.942</code>), kèm dải tin cậy 80% theo phương sai sai số từng giờ.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: EDA ==================== -->
+    <section class="tab-panel" id="tab-eda">
+      <div class="card">
+        <div class="card-header wrap">
+          <div>
+            <h2>Khám phá dữ liệu lịch sử UCI (data/hour.csv)</h2>
+            <p class="muted">Lọc theo năm, mùa và loại ngày để quan sát quy luật nhu cầu thuê xe</p>
+          </div>
+          <div class="controls-row">
+            <select id="edaYear" class="compact-select">
+              <option value="all">Năm: 2011 &amp; 2012</option>
+              <option value="2011">2011</option>
+              <option value="2012">2012</option>
+            </select>
+            <select id="edaSeason" class="compact-select">
+              <option value="all">Tất cả mùa</option>
+              <option value="1">1 - Xuân</option>
+              <option value="2">2 - Hạ</option>
+              <option value="3">3 - Thu</option>
+              <option value="4">4 - Đông</option>
+            </select>
+            <select id="edaWorkingday" class="compact-select">
+              <option value="all">Mọi loại ngày</option>
+              <option value="1">Ngày làm việc</option>
+              <option value="0">Cuối tuần / Lễ</option>
+            </select>
+            <button class="btn btn-primary btn-sm" id="applyEdaBtn" type="button">Lọc EDA</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="edaSummaryKpis"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h3>Nhu cầu theo giờ: Ngày làm việc vs Cuối tuần</h3>
+          <div class="chart-wrap chart-md"><canvas id="edaHourlyChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Ảnh hưởng tình trạng thời tiết (weathersit 1–4)</h3>
+          <div class="chart-wrap chart-md"><canvas id="edaWeatherChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h3>Heatmap Thứ × Giờ trong ngày</h3>
+          <div id="edaHeatmapGrid" class="heatmap-container"></div>
+        </div>
+        <div class="card">
+          <h3>Ma trận tương quan (loại trừ casual, registered, instant)</h3>
+          <div id="edaCorrGrid" class="corr-container"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
