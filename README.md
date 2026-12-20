@@ -4,7 +4,7 @@ BikeFlow AI dự báo số lượt thuê xe theo giờ (`cnt`) bằng Linear Reg
 
 **Muốn xem ngay giao diện?** Bản dự án này đã có `data/hour.csv`, 5 mô hình và các báo cáo. Làm theo mục 1 và 2. Chỉ chạy `main.py` khi muốn huấn luyện lại.
 
-![So sánh số lượt thuê thực tế và dự báo trên tập kiểm tra](outputs/actual_vs_predicted.png)
+![So sánh số lượt thuê thực tế và dự báo trên tập kiểm tra](outputs/xgboost_actual_vs_predicted.png)
 
 ## 1. Cài đặt trên Windows
 
