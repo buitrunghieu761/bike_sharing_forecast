@@ -111,9 +111,9 @@ class RealtimeForecastRequest(BaseModel):
     clicked_time: str | None = Field(None, description="HH:MM:SS lúc người dùng bấm Dự đoán")
     start_hour: int | None = Field(None, ge=0, le=23)
     horizon: int = Field(24, ge=1, le=168)
-    primary_model: str = Field("Ensemble")
+    primary_model: str = Field("XGBoost")
     compare_models: list[str] = Field(
-        default_factory=lambda: ["Ensemble", "XGBoost", "GRU", "RandomForest"]
+        default_factory=lambda: ["XGBoost", "GRU"]
     )
     weather_source: str = Field(
         "default",

@@ -3,7 +3,6 @@
 
   const MODEL_COLORS = {
     actual_cnt: "#0f172a",
-    Ensemble: "#4f46e5",
     XGBoost: "#10b981",
     GRU: "#0ea5e9",
     RandomForest: "#f59e0b",
@@ -19,8 +18,7 @@
     fetchedWeather: null,
     comparison: null,
     lastTestRecords: [],
-    testActiveModels: new Set(["actual_cnt", "Ensemble", "XGBoost", "GRU"]),
-    activeFiModel: "XGBoost",
+    testActiveModels: new Set(["actual_cnt", "XGBoost", "GRU"]),
     reportLoaded: false,
     edaLoaded: false,
   };
@@ -118,10 +116,8 @@
 
   // ---------- Tab 1: Real-Time Forecast ----------
   function setupRealtimeForm() {
-    // Default date = today
     $("rtStartDate").value = localDateISO();
 
-    // Populate custom hour selector 0..23
     for (let h = 0; h < 24; h++) {
       const opt = document.createElement("option");
       opt.value = String(h);
@@ -136,7 +132,6 @@
     });
     $("rtCustomHour").addEventListener("change", updateClock);
 
-    // Horizon buttons
     document.querySelectorAll("#horizonGroup .seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("#horizonGroup .seg-btn").forEach((b) => b.classList.remove("active"));
@@ -145,21 +140,15 @@
       });
     });
 
-    // Saved OWM key in localStorage
-    const savedKey = localStorage.getItem("bikeflow_owm_key");
-    if (savedKey) $("rtOwmKey").value = savedKey;
     const savedCity = localStorage.getItem("bikeflow_city");
     if (savedCity) $("rtCity").value = savedCity;
 
     $("rtWeatherSource").addEventListener("change", () => {
       const src = $("rtWeatherSource").value;
       $("weatherApiBar").classList.toggle("hidden", src === "default");
-      $("rtOwmKey").classList.toggle("hidden", src !== "openweathermap");
       state.fetchedWeather = null;
       if (src === "openmeteo") {
         $("weatherPreviewStatus").textContent = "Open-Meteo miễn phí không cần API key. Nhấn 'Lấy thời tiết' hoặc bấm Dự đoán ngay.";
-      } else if (src === "openweathermap") {
-        $("weatherPreviewStatus").textContent = "Nhập thành phố và API Key OpenWeatherMap rồi nhấn 'Lấy thời tiết'.";
       }
     });
 
@@ -183,7 +172,6 @@
       $("rtHum").value = "";
       $("rtWind").value = "";
       $("rtDayType").value = "auto";
-      $("rtFleetScale").value = "1.0";
       updateClock();
       runRealtimeForecast();
     });
@@ -206,7 +194,7 @@
       runRealtimeForecast();
     });
 
-    ["toggleCiBand", "toggleBaselineLine", "toggleTempOverlay"].forEach((id) => {
+    ["toggleBaselineLine", "toggleTempOverlay"].forEach((id) => {
       $(id).addEventListener("change", () => {
         if (state.lastRealtime) renderRealtimeChart();
       });
@@ -237,13 +225,10 @@
         "windspeed_kmh",
         "weathersit_label",
         "primary_pred",
-        "ci_low",
-        "ci_high",
         "historical_baseline",
         "actual_cnt",
         ...models,
         "level",
-        "advice",
       ];
       const lines = [headers.join(",")];
       r.hourly.forEach((row) => {
@@ -264,11 +249,8 @@
   }
 
   async function fetchLiveWeatherPreview() {
-    const src = $("rtWeatherSource").value;
     const city = $("rtCity").value.trim() || "Hanoi";
-    const key = $("rtOwmKey").value.trim();
     localStorage.setItem("bikeflow_city", city);
-    if (key) localStorage.setItem("bikeflow_owm_key", key);
 
     const now = new Date();
     const startHour = $("rtAutoNow").checked ? now.getHours() : Number($("rtCustomHour").value);
@@ -276,9 +258,8 @@
     $("weatherPreviewStatus").textContent = "Đang lấy dữ liệu thời tiết theo giờ...";
     try {
       const res = await apiPost("/api/weather/preview", {
-        source: src,
+        source: "openmeteo",
         city,
-        owm_api_key: key || null,
         start_date: $("rtStartDate").value,
         start_hour: startHour,
         horizon: state.horizon,
@@ -304,9 +285,7 @@
     const weatherSource = $("rtWeatherSource").value;
 
     const city = $("rtCity").value.trim() || "Hanoi";
-    const key = $("rtOwmKey").value.trim();
     if (city) localStorage.setItem("bikeflow_city", city);
-    if (key) localStorage.setItem("bikeflow_owm_key", key);
 
     const dayType = $("rtDayType").value;
     let holiday = null;
@@ -324,7 +303,6 @@
       compare_models: compare,
       weather_source: weatherSource,
       city,
-      owm_api_key: key || null,
       weather_location: state.fetchedWeather ? state.fetchedWeather.location : null,
       hourly_weather: state.fetchedWeather ? state.fetchedWeather.hourly : null,
       temp_c: $("rtTemp").value !== "" ? Number($("rtTemp").value) : null,
@@ -334,7 +312,7 @@
       weathersit: $("rtWeathersit").value !== "" ? Number($("rtWeathersit").value) : null,
       holiday,
       workingday,
-      fleet_scale: Number($("rtFleetScale").value || 1.0),
+      fleet_scale: 1.0,
     };
 
     $("predictNowBtn").disabled = true;
@@ -362,7 +340,6 @@
       <span><strong>🕒 Thời điểm bấm dự đoán:</strong> ${res.clicked_timestamp}</span>
       <span><strong>📅 Khung dự báo (${res.horizon}h):</strong> ${res.forecast_start} → ${res.forecast_end}</span>
       <span><strong>🌦️ Thời tiết:</strong> ${res.weather_meta.location}</span>
-      <span><strong>🔗 Chuỗi lịch sử:</strong> ${res.anchor_info}</span>
     `;
 
     const s = res.summary;
@@ -376,7 +353,7 @@
       <div class="kpi-card">
         <div class="kpi-label">Trung bình mỗi giờ</div>
         <div class="kpi-value">${fmt(s.avg_hourly, 1)} xe/giờ</div>
-        <div class="kpi-sub">Quy mô đội xe: ${res.fleet_scale}x | Tổng lịch sử TB: ${Number(s.historical_total).toLocaleString("vi-VN")}</div>
+        <div class="kpi-sub">Tổng lịch sử TB: ${Number(s.historical_total).toLocaleString("vi-VN")}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Giờ cao điểm dự kiến</div>
@@ -384,13 +361,12 @@
         <div class="kpi-sub">Lúc <strong>${s.peak_datetime}</strong> &nbsp;<span class="badge ${s.peak_badge}">${s.peak_level}</span></div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Giờ thấp điểm &amp; Khuyến nghị</div>
+        <div class="kpi-label">Giờ thấp điểm dự kiến</div>
         <div class="kpi-value">${fmt(s.trough_value, 1)} lượt</div>
-        <div class="kpi-sub">Thấp nhất lúc ${s.trough_datetime}. ${s.peak_advice}</div>
+        <div class="kpi-sub">Thấp nhất lúc ${s.trough_datetime}</div>
       </div>
     `;
 
-    // Backtest strip if ground truth exists
     const bm = res.backtest_metrics || {};
     $("rtBacktestStrip").innerHTML = Object.keys(bm).length
       ? Object.entries(bm)
@@ -399,7 +375,7 @@
               `<div class="metric-chip"><strong>Backtest ${m}:</strong> MAE=${v.MAE} | RMSE=${v.RMSE} | sMAPE=${v["sMAPE_%"]}% | R²=${v.R2}</div>`
           )
           .join("")
-      : `<div class="metric-chip">Đang chạy chế độ dự báo thời gian thực (tương lai). Dải mờ thể hiện khoảng tin cậy 80% theo độ lệch chuẩn sai số từng giờ.</div>`;
+      : `<div class="metric-chip">Đang chạy chế độ dự báo thời gian thực (tương lai).</div>`;
   }
 
   function renderRealtimeChart() {
@@ -411,50 +387,26 @@
     const labels = rows.map((r) => `${r.date_label} ${r.time_label}`);
     const datasets = [];
 
-    const showCi = $("toggleCiBand").checked;
     const showBase = $("toggleBaselineLine").checked;
     const showTemp = $("toggleTempOverlay").checked;
 
-    if (showCi) {
-      datasets.push({
-        label: "Biên trên 80% CI",
-        data: rows.map((r) => r.ci_high),
-        borderColor: "transparent",
-        backgroundColor: "rgba(79, 70, 229, 0.14)",
-        pointRadius: 0,
-        fill: "+1",
-        tension: 0.28,
-      });
-      datasets.push({
-        label: "Biên dưới 80% CI",
-        data: rows.map((r) => r.ci_low),
-        borderColor: "transparent",
-        backgroundColor: "rgba(79, 70, 229, 0.14)",
-        pointRadius: 0,
-        fill: false,
-        tension: 0.28,
-      });
-    }
-
-    // Primary model curve
     datasets.push({
       label: `${res.primary_model} (Chính)`,
       data: rows.map((r) => r.primary_pred),
-      borderColor: MODEL_COLORS[res.primary_model] || "#4f46e5",
+      borderColor: MODEL_COLORS[res.primary_model] || "#10b981",
       backgroundColor: "transparent",
       borderWidth: 2.8,
       pointRadius: rows.length <= 48 ? 3 : 0,
       tension: 0.28,
     });
 
-    // Comparison models
     res.compare_models.forEach((m) => {
       if (m === res.primary_model) return;
       datasets.push({
         label: m,
         data: rows.map((r) => r.predictions[m]),
         borderColor: MODEL_COLORS[m] || "#64748b",
-        borderWidth: 1.7,
+        borderWidth: 1.8,
         pointRadius: 0,
         tension: 0.28,
       });
@@ -522,12 +474,7 @@
         maintainAspectRatio: false,
         interaction: { mode: "index", intersect: false },
         plugins: {
-          legend: {
-            labels: {
-              color: themeTextColor(),
-              filter: (item) => !item.text.startsWith("Biên "),
-            },
-          },
+          legend: { labels: { color: themeTextColor() } },
         },
         scales,
       },
@@ -548,11 +495,9 @@
         <th>Thứ</th>
         <th>Thời tiết đầu vào</th>
         <th>${res.primary_model} (Dự báo)</th>
-        <th>Khoảng 80% CI</th>
         ${otherModels.map((m) => `<th>${m}</th>`).join("")}
         ${hasActual ? "<th>Thực tế UCI</th>" : ""}
         <th>Mức nhu cầu</th>
-        <th>Gợi ý điều phối</th>
       </tr>
     `;
 
@@ -575,11 +520,9 @@
         <td>${r.weekday}</td>
         <td>${r.temp_c}°C · ${r.hum_pct}% · ${r.windspeed_kmh}km/h <span class="muted">(${r.weather_desc || r.weathersit_label})</span></td>
         <td><strong style="color:var(--primary)">${fmt(r.primary_pred, 1)}</strong></td>
-        <td class="muted">${fmt(r.ci_low, 0)} – ${fmt(r.ci_high, 0)}</td>
         ${otherModels.map((m) => `<td>${fmt(r.predictions[m], 1)}</td>`).join("")}
         ${hasActual ? `<td><strong>${r.actual_cnt !== null ? fmt(r.actual_cnt, 0) : "--"}</strong></td>` : ""}
         <td><span class="badge ${r.badge}">${r.level}</span></td>
-        <td class="muted">${r.advice}</td>
       </tr>`
       )
       .join("");
@@ -591,7 +534,7 @@
     const comp = await apiGet("/api/models/comparison");
     state.comparison = comp;
 
-    const rows = comp.models;
+    const rows = comp.models.filter((r) => r.Model !== "Ensemble");
     const minCols = ["Val_MAE", "Val_RMSE", "Val_sMAPE_%", "Test_MAE", "Test_RMSE", "Test_sMAPE_%"];
     const maxCols = ["Val_R2", "Test_R2"];
     const best = {};
@@ -601,8 +544,9 @@
     $("comparisonTable").querySelector("tbody").innerHTML = rows
       .map((r) => {
         const td = (c, d = 2) => `<td class="${Math.abs(r[c] - best[c]) < 1e-9 ? "best-cell" : ""}">${fmt(r[c], d)}</td>`;
+        const label = r.Model === "XGBoost" ? "XGBoost (Chính)" : r.Model;
         return `<tr>
-          <td><strong>${r.Model}</strong></td>
+          <td><strong>${label}</strong></td>
           ${td("Val_MAE")}${td("Val_RMSE")}${td("Val_sMAPE_%")}${td("Val_R2", 4)}
           ${td("Test_MAE")}${td("Test_RMSE")}${td("Test_sMAPE_%")}${td("Test_R2", 4)}
         </tr>`;
@@ -611,15 +555,12 @@
 
     buildTestModelToggles();
     await fetchAndRenderTestSeries();
-    renderFeatureImportance(state.activeFiModel);
-    await loadResiduals($("residualModelSelect").value);
   }
 
   function buildTestModelToggles() {
     const items = [
       ["actual_cnt", "Thực tế (Actual)"],
-      ["Ensemble", "Ensemble"],
-      ["XGBoost", "XGBoost"],
+      ["XGBoost", "XGBoost (Chính)"],
       ["GRU", "GRU"],
       ["RandomForest", "RandomForest"],
       ["LSTM", "LSTM"],
@@ -664,7 +605,7 @@
         label: k === "actual_cnt" ? "Thực tế (cnt)" : k,
         data: records.map((r) => r[col]),
         borderColor: MODEL_COLORS[k] || "#64748b",
-        borderWidth: k === "actual_cnt" ? 2.4 : 1.7,
+        borderWidth: k === "actual_cnt" ? 2.4 : k === "XGBoost" ? 2.2 : 1.7,
         pointRadius: 0,
         tension: 0.25,
       });
@@ -686,76 +627,15 @@
     });
   }
 
-  function renderFeatureImportance(modelName) {
-    if (!state.comparison) return;
-    const list = (state.comparison.feature_importances[modelName] || []).slice(0, 12).reverse();
-    destroyChart("fi");
-    state.charts.fi = new Chart($("featureImportanceChart"), {
-      type: "bar",
-      data: {
-        labels: list.map((x) => x.feature),
-        datasets: [{
-          label: modelName,
-          data: list.map((x) => x.importance),
-          backgroundColor: modelName === "XGBoost" ? "#10b981" : "#f59e0b",
-          borderRadius: 4,
-        }],
-      },
-      options: {
-        indexAxis: "y",
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { ticks: { color: themeTextColor() }, grid: { color: themeGridColor() } },
-          y: { ticks: { color: themeTextColor() }, grid: { display: false } },
-        },
-      },
-    });
-  }
-
-  async function loadResiduals(modelName) {
-    const res = await apiGet(`/api/models/residuals?model=${encodeURIComponent(modelName)}`);
-    $("residualSummaryText").textContent =
-      `Bias TB: ${res.bias_mean} | P95 |Error|: ${res.p95_abs_error} | Test R²: ${fmt(res.metrics.R2, 4)}`;
-
-    destroyChart("resHour");
-    state.charts.resHour = new Chart($("resHourChart"), {
-      type: "line",
-      data: {
-        labels: res.by_hour.map((h) => `${h.hr}h`),
-        datasets: [
-          { label: "MAE theo giờ", data: res.by_hour.map((h) => h.mae), borderColor: "#f59e0b", tension: 0.25 },
-          { label: "Bias (Pred - Actual)", data: res.by_hour.map((h) => h.bias), borderColor: "#0ea5e9", tension: 0.25 },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: themeTextColor() } } },
-        scales: {
-          x: { ticks: { color: themeTextColor() }, grid: { color: themeGridColor() } },
-          y: { ticks: { color: themeTextColor() }, grid: { color: themeGridColor() } },
-        },
-      },
-    });
-  }
-
   // ---------- Tab 3: EDA ----------
   async function loadEdaTab() {
     state.edaLoaded = true;
-    const params = new URLSearchParams({
-      year: $("edaYear").value,
-      season: $("edaSeason").value,
-      workingday: $("edaWorkingday").value,
-    });
-    const eda = await apiGet(`/api/eda?${params.toString()}`);
+    const eda = await apiGet("/api/eda");
     const sm = eda.summary;
 
     $("edaSummaryKpis").innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Số giờ lọc được</div><div class="kpi-value">${eda.filtered_rows.toLocaleString("vi-VN")}</div><div class="kpi-sub">Nhiệt độ TB: ${sm.avg_temp_c}°C | Độ ẩm TB: ${sm.avg_hum_pct}%</div></div>
+      <div class="kpi-card"><div class="kpi-label">Tổng số giờ quan sát</div><div class="kpi-value">${eda.filtered_rows.toLocaleString("vi-VN")}</div><div class="kpi-sub">Nhiệt độ TB: ${sm.avg_temp_c}°C | Độ ẩm TB: ${sm.avg_hum_pct}%</div></div>
       <div class="kpi-card"><div class="kpi-label">Trung bình / Trung vị</div><div class="kpi-value">${sm.mean} / ${sm.median}</div><div class="kpi-sub">Độ lệch chuẩn: ${sm.std}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Khoảng Q25–Q75 &amp; Max</div><div class="kpi-value">${sm.q25} – ${sm.q75}</div><div class="kpi-sub">Cao nhất: ${sm.max} xe/giờ</div></div>
     `;
 
     destroyChart("edaHourly");
@@ -797,7 +677,6 @@
       },
     });
 
-    // Heatmap
     const maxVal = Math.max(...eda.heatmap.flatMap((r) => r.hours), 1);
     let hmHtml = `<table class="hm-table"><thead><tr><th>Thứ \\ Giờ</th>${Array.from({ length: 24 }, (_, h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>`;
     eda.heatmap.forEach((row) => {
@@ -812,47 +691,16 @@
     });
     hmHtml += `</tbody></table>`;
     $("edaHeatmapGrid").innerHTML = hmHtml;
-
-    // Correlation
-    const corr = eda.correlation;
-    let cHtml = `<table class="hm-table"><thead><tr><th></th>${corr.columns.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
-    corr.columns.forEach((col, i) => {
-      cHtml += `<tr><td class="hm-row-label">${col}</td>`;
-      corr.matrix[i].forEach((val) => {
-        const bg = val >= 0
-          ? `rgba(16, 185, 129, ${(Math.abs(val) * 0.78).toFixed(2)})`
-          : `rgba(239, 68, 68, ${(Math.abs(val) * 0.78).toFixed(2)})`;
-        const fg = Math.abs(val) > 0.55 ? "#fff" : "inherit";
-        cHtml += `<td style="background:${bg};color:${fg}">${val.toFixed(2)}</td>`;
-      });
-      cHtml += `</tr>`;
-    });
-    cHtml += `</tbody></table>`;
-    $("edaCorrGrid").innerHTML = cHtml;
   }
 
-  function bindReportAndEdaEvents() {
+  function bindReportEvents() {
     $("testLimitSelect").addEventListener("change", fetchAndRenderTestSeries);
-    document.querySelectorAll(".fi-tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".fi-tab").forEach((b) => {
-          b.classList.remove("btn-primary");
-          b.classList.add("btn-outline");
-        });
-        btn.classList.remove("btn-outline");
-        btn.classList.add("btn-primary");
-        state.activeFiModel = btn.dataset.fi;
-        renderFeatureImportance(state.activeFiModel);
-      });
-    });
-    $("residualModelSelect").addEventListener("change", (e) => loadResiduals(e.target.value));
-    $("applyEdaBtn").addEventListener("click", loadEdaTab);
   }
 
   window.addEventListener("DOMContentLoaded", async () => {
     setupTabs();
     setupRealtimeForm();
-    bindReportAndEdaEvents();
+    bindReportEvents();
     updateClock();
     setInterval(updateClock, 1000);
     await runRealtimeForecast();

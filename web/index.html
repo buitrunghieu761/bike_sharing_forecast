@@ -58,8 +58,7 @@
                       <input type="checkbox" id="rtAutoNow" checked />
                       <span>Tự lấy giờ lúc bấm (<strong id="rtAutoHourPreview">--:--</strong>)</span>
                     </label>
-                    <select id="rtCustomHour" class="hidden" aria-label="Chọn giờ thủ công">
-                    </select>
+                    <select id="rtCustomHour" class="hidden" aria-label="Chọn giờ thủ công"></select>
                   </div>
                 </div>
               </div>
@@ -78,8 +77,7 @@
                 <div class="field">
                   <label for="rtPrimaryModel">Mô hình chính</label>
                   <select id="rtPrimaryModel">
-                    <option value="Ensemble" selected>Ensemble (GRU+XGB+RF — Tốt nhất, R² 0.942)</option>
-                    <option value="XGBoost">XGBoost (Test MAE 29.99)</option>
+                    <option value="XGBoost" selected>XGBoost (Test MAE 29.99)</option>
                     <option value="GRU">GRU Deep Learning (Val MAE 38.11)</option>
                     <option value="RandomForest">Random Forest</option>
                     <option value="LSTM">LSTM Deep Learning</option>
@@ -100,26 +98,24 @@
               </div>
             </div>
 
-            <!-- Block 2: OpenWeatherMap & Weather Attributes -->
+            <!-- Block 2: Weather Attributes -->
             <div class="control-section">
               <div class="section-title-row">
                 <div class="section-title">2. Điều kiện thời tiết (Để trống = Lấy mặc định)</div>
                 <select id="rtWeatherSource" class="compact-select" aria-label="Nguồn dữ liệu thời tiết">
                   <option value="default" selected>Mặc định thông minh (Lịch sử UCI)</option>
-                  <option value="openweathermap">OpenWeatherMap API (Thực tế)</option>
                   <option value="openmeteo">Open-Meteo (Thực tế miễn phí)</option>
                 </select>
               </div>
 
-              <!-- Live weather API bar (shown for OWM or Open-Meteo) -->
+              <!-- Live weather API bar (shown for Open-Meteo) -->
               <div class="weather-api-bar hidden" id="weatherApiBar">
-                <div class="api-inputs">
+                <div class="api-inputs" style="grid-template-columns: 1fr auto;">
                   <input type="text" id="rtCity" value="Hanoi" placeholder="Thành phố (VD: Hanoi, Washington,US)" />
-                  <input type="password" id="rtOwmKey" placeholder="OpenWeatherMap API Key" />
                   <button type="button" class="btn btn-outline btn-sm" id="fetchWeatherBtn">☁️ Lấy thời tiết</button>
                 </div>
                 <div class="weather-preview-status muted" id="weatherPreviewStatus">
-                  Nhập thành phố và API key OpenWeatherMap để tự động điền dự báo thời tiết theo giờ.
+                  Open-Meteo miễn phí không cần API key. Nhấn 'Lấy thời tiết' hoặc bấm Dự đoán ngay.
                 </div>
               </div>
 
@@ -164,11 +160,6 @@
                     <option value="holiday">Ngày lễ (Holiday)</option>
                   </select>
                 </div>
-
-                <div class="field">
-                  <label for="rtFleetScale">Hệ số quy mô đội xe</label>
-                  <input type="number" id="rtFleetScale" step="0.1" min="0.1" max="10" value="1.0" title="1.0 = Quy mô gốc Capital Bikeshare (UCI)" />
-                </div>
               </div>
             </div>
           </div>
@@ -197,13 +188,9 @@
         <div class="card-header wrap">
           <div>
             <h2>Biểu đồ dự báo nhu cầu thuê xe theo giờ</h2>
-            <p class="muted" id="rtChartSubtitle">Kèm dải tin cậy 80% và đường tham chiếu trung bình lịch sử</p>
+            <p class="muted" id="rtChartSubtitle">Kèm đường tham chiếu trung bình lịch sử</p>
           </div>
           <div class="controls-row">
-            <label class="checkbox-inline">
-              <input type="checkbox" id="toggleCiBand" checked />
-              <span>Dải tin cậy 80%</span>
-            </label>
             <label class="checkbox-inline">
               <input type="checkbox" id="toggleBaselineLine" checked />
               <span>TB lịch sử</span>
@@ -227,7 +214,7 @@
         <div class="card-header wrap">
           <div>
             <h2>Bảng chi tiết kết quả dự đoán theo từng giờ</h2>
-            <p class="muted">Bao gồm điều kiện thời tiết đầu vào, biên độ tin cậy và khuyến nghị điều phối xe</p>
+            <p class="muted">Bao gồm điều kiện thời tiết đầu vào và mức nhu cầu dự báo</p>
           </div>
           <div class="controls-row">
             <input type="text" id="rtTableFilter" placeholder="Lọc theo giờ hoặc mức nhu cầu..." class="search-input" />
@@ -292,51 +279,6 @@
           <canvas id="testSeriesChart"></canvas>
         </div>
       </div>
-
-      <div class="two-col">
-        <div class="card">
-          <div class="card-header wrap">
-            <h3>Độ quan trọng đặc trưng (Feature Importance)</h3>
-            <div class="controls-row">
-              <button class="btn btn-sm btn-primary fi-tab" data-fi="XGBoost" type="button">XGBoost</button>
-              <button class="btn btn-sm btn-outline fi-tab" data-fi="RandomForest" type="button">RandomForest</button>
-            </div>
-          </div>
-          <div class="chart-wrap chart-md">
-            <canvas id="featureImportanceChart"></canvas>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header wrap">
-            <div>
-              <h3>Sai số (MAE &amp; Bias) theo giờ trong ngày</h3>
-              <p class="muted" id="residualSummaryText"></p>
-            </div>
-            <select id="residualModelSelect" class="compact-select">
-              <option value="Ensemble" selected>Ensemble</option>
-              <option value="XGBoost">XGBoost</option>
-              <option value="GRU">GRU</option>
-              <option value="RandomForest">RandomForest</option>
-              <option value="LSTM">LSTM</option>
-              <option value="LinearRegression">LinearRegression</option>
-            </select>
-          </div>
-          <div class="chart-wrap chart-md">
-            <canvas id="resHourChart"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Thiết kế chống rò rỉ dữ liệu (Anti-Leakage) phục vụ báo cáo</h3>
-        <ul class="check-list">
-          <li><strong>Không dùng biến kết quả tương lai:</strong> Loại bỏ hoàn toàn <code>casual</code>, <code>registered</code> (vì <code>casual + registered = cnt</code>) và <code>instant</code>.</li>
-          <li><strong>Thời tiết trễ 1 giờ:</strong> Dự báo giờ <code>t</code> chỉ sử dụng thời tiết đã quan sát ở <code>t-1</code> (<code>temp_lag_1</code>, <code>atemp_lag_1</code>, <code>hum_lag_1</code>, <code>windspeed_lag_1</code>, one-hot <code>weathersit</code>).</li>
-          <li><strong>Lag &amp; Rolling dịch quá khứ:</strong> <code>cnt_lag_1</code>, <code>cnt_lag_24</code>, <code>cnt_lag_168</code> và trung bình trượt 3h/6h/24h/168h đều dịch qua <code>shift(1)</code> trước khi tính.</li>
-          <li><strong>Tăng cường Ensemble &amp; Dải tin cậy:</strong> Kết hợp có trọng số <code>0.25·GRU + 0.55·XGBoost + 0.20·RandomForest</code> giúp giảm sai số Test MAE xuống <code>29.53</code> (R² = <code>0.942</code>), kèm dải tin cậy 80% theo phương sai sai số từng giờ.</li>
-        </ul>
-      </div>
     </section>
 
     <!-- ==================== TAB 3: EDA ==================== -->
@@ -345,27 +287,7 @@
         <div class="card-header wrap">
           <div>
             <h2>Khám phá dữ liệu lịch sử UCI (data/hour.csv)</h2>
-            <p class="muted">Lọc theo năm, mùa và loại ngày để quan sát quy luật nhu cầu thuê xe</p>
-          </div>
-          <div class="controls-row">
-            <select id="edaYear" class="compact-select">
-              <option value="all">Năm: 2011 &amp; 2012</option>
-              <option value="2011">2011</option>
-              <option value="2012">2012</option>
-            </select>
-            <select id="edaSeason" class="compact-select">
-              <option value="all">Tất cả mùa</option>
-              <option value="1">1 - Xuân</option>
-              <option value="2">2 - Hạ</option>
-              <option value="3">3 - Thu</option>
-              <option value="4">4 - Đông</option>
-            </select>
-            <select id="edaWorkingday" class="compact-select">
-              <option value="all">Mọi loại ngày</option>
-              <option value="1">Ngày làm việc</option>
-              <option value="0">Cuối tuần / Lễ</option>
-            </select>
-            <button class="btn btn-primary btn-sm" id="applyEdaBtn" type="button">Lọc EDA</button>
+            <p class="muted">Tổng quan thống kê và quy luật nhu cầu thuê xe theo thời gian</p>
           </div>
         </div>
         <div class="kpi-grid" id="edaSummaryKpis"></div>
@@ -382,15 +304,9 @@
         </div>
       </div>
 
-      <div class="two-col">
-        <div class="card">
-          <h3>Heatmap Thứ × Giờ trong ngày</h3>
-          <div id="edaHeatmapGrid" class="heatmap-container"></div>
-        </div>
-        <div class="card">
-          <h3>Ma trận tương quan (loại trừ casual, registered, instant)</h3>
-          <div id="edaCorrGrid" class="corr-container"></div>
-        </div>
+      <div class="card">
+        <h3>Heatmap Thứ × Giờ trong ngày</h3>
+        <div id="edaHeatmapGrid" class="heatmap-container"></div>
       </div>
     </section>
   </main>

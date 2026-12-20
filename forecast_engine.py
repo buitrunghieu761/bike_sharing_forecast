@@ -62,9 +62,8 @@ TABULAR_MODEL_NAMES = ("LinearRegression", "RandomForest", "XGBoost")
 RNN_MODEL_NAMES = ("LSTM", "GRU")
 ENSEMBLE_WEIGHTS = {"GRU": 0.25, "XGBoost": 0.55, "RandomForest": 0.20}
 ALL_MODEL_NAMES = (
-    "Ensemble",
-    "GRU",
     "XGBoost",
+    "GRU",
     "RandomForest",
     "LSTM",
     "LinearRegression",
@@ -555,16 +554,8 @@ class ForecastEngine:
             y_test = df_tp["actual_cnt"].to_numpy(dtype=float)
 
             if "Ensemble" not in set(self.comparison_df["Model"]):
-                ens_row = {
-                    "Model": "Ensemble",
-                    **{f"Val_{k}": v for k, v in get_metrics(y_val, ens_val).items()},
-                    **{f"Test_{k}": v for k, v in get_metrics(y_test, ens_test).items()},
-                }
-                self.comparison_df = (
-                    pd.concat([self.comparison_df, pd.DataFrame([ens_row])], ignore_index=True)
-                    .sort_values("Val_MAE")
-                    .reset_index(drop=True)
-                )
+                # Ensemble removed from comparison table per user requirement
+                pass
 
         df_tp["_hr"] = pd.to_datetime(df_tp["datetime"]).dt.hour
         self.hourly_residual_std = {}
@@ -1720,14 +1711,14 @@ class ForecastEngine:
         horizon = int(np.clip(int(payload.get("horizon", 24)), 1, 168))
         fleet_scale = float(np.clip(float(payload.get("fleet_scale") or 1.0), 0.1, 10.0))
 
-        primary_model = str(payload.get("primary_model") or "Ensemble")
-        if primary_model not in ("Ensemble", "GRU", "XGBoost", "RandomForest", "LSTM", "LinearRegression"):
-            primary_model = "Ensemble"
+        primary_model = str(payload.get("primary_model") or "XGBoost")
+        if primary_model not in ("GRU", "XGBoost", "RandomForest", "LSTM", "LinearRegression"):
+            primary_model = "XGBoost"
 
-        requested_compare = payload.get("compare_models") or ["Ensemble", "XGBoost", "GRU", "RandomForest"]
+        requested_compare = payload.get("compare_models") or ["XGBoost", "GRU"]
         display_models: list[str] = []
         for m in [primary_model, *requested_compare]:
-            if m in ("Ensemble", "GRU", "XGBoost", "RandomForest", "LSTM", "LinearRegression") and m not in display_models:
+            if m in ("GRU", "XGBoost", "RandomForest", "LSTM", "LinearRegression") and m not in display_models:
                 display_models.append(m)
 
         # Constituent models needed to run
